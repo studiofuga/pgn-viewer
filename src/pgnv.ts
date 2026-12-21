@@ -13,24 +13,31 @@ import {
   faPrint,
   faGear,
 } from "@fortawesome/free-solid-svg-icons";
-import { library, dom } from "@fortawesome/fontawesome-svg-core";
+import { icon, IconDefinition } from "@fortawesome/fontawesome-svg-core";
 
-library.add(
-  faRotate,
-  faBackwardFast,
-  faBackwardStep,
-  faForwardStep,
-  faCirclePlay,
-  faCirclePause,
-  faForwardFast,
-  faLightbulb,
-  faQuestion,
-  faHandPointUp,
-  faScissors,
-  faPrint,
-  faGear,
-);
-dom.watch();
+// The icons are rendered as SVG directly into the buttons. No `dom.watch()`: it observes the whole page
+// and replaces every element with class `fa` (e.g. the icons of the hosting site, like Discourse) by an SVG,
+// leaving them empty when the icon is not one of ours.
+const ICONS: Record<string, IconDefinition> = {
+  "fa-rotate": faRotate,
+  "fa-fast-backward": faBackwardFast,
+  "fa-step-backward": faBackwardStep,
+  "fa-step-forward": faForwardStep,
+  "fa-play-circle": faCirclePlay,
+  "fa-pause-circle": faCirclePause,
+  "fa-fast-forward": faForwardFast,
+  "fa-lightbulb": faLightbulb,
+  "fa-question": faQuestion,
+  "fa-hand-point-up": faHandPointUp,
+  "fa-cut": faScissors,
+  "fa-print": faPrint,
+  "fa-cog": faGear,
+};
+
+/** Returns the SVG element of the icon `name` (one of the keys of ICONS), with the additional classes. */
+function iconNode(name: string, classes: string[] = []): Element {
+  return icon(ICONS[name], { classes: [name, ...classes] }).node[0];
+}
 import { Chessground } from "@lichess-org/chessground";
 import { Color } from "@lichess-org/chessground/types";
 import { Config } from "@lichess-org/chessground/config";
@@ -593,7 +600,7 @@ let pgnBase = function (boardId: string, configuration: PgnViewerConfiguration) 
     function addButton(pair: [string, string], buttonDiv: HTMLElement) {
       const l_theme = ["green", "blue"].indexOf(theme) >= 0 ? theme : "default";
       const button = createEle("span", id("buttonsId") + pair[0], "pgnvbutton " + pair[0], l_theme, buttonDiv);
-      const faButton = createEle("i", null, "fa " + pair[0] + " " + pair[1], l_theme, button);
+      button.appendChild(iconNode(pair[1], [l_theme, pair[0]]));
       const title = t("buttons:" + pair[0]);
       document.getElementById(id("buttonsId") + pair[0]).setAttribute("title", title);
       return button;
@@ -2121,14 +2128,16 @@ let pgnBase = function (boardId: string, configuration: PgnViewerConfiguration) 
         }
         const playButton = document.getElementById(id("buttonsId") + "play");
         if (!playButton) return;
-        let clString = (playButton.childNodes[0] as HTMLElement).getAttribute("class");
-        if (clString.indexOf("play") < 0) {
-          // has the stop button
-          clString = clString.replace(/pause/g, "play");
+        const current = playButton.firstElementChild;
+        const name = current && current.classList.contains("fa-play-circle") ? "fa-pause-circle" : "fa-play-circle";
+        // Keep the other classes (theme, button name) of the current icon
+        const keep = current ? [...current.classList].filter((c) => !c.startsWith("fa-") && c !== "svg-inline--fa") : ["play"];
+        const next = iconNode(name, keep);
+        if (current) {
+          current.replaceWith(next);
         } else {
-          clString = clString.replace(/play/g, "pause");
+          playButton.appendChild(next);
         }
-        (playButton.childNodes[0] as HTMLElement).setAttribute("class", clString);
       }
 
       bind_key("left", prevMove);
